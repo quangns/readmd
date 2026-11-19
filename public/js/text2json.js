@@ -42,8 +42,30 @@ export function typeValue(raw, { typed = true } = {}) {
 }
 
 // ---------- JSON / JS lỏng ----------
+// Thân object không có { }: "key": value, … (vd. copy 1 thuộc tính từ DevTools: "key" / : / "value" / , mỗi thứ 1 dòng)
+const BARE_MEMBERS_RE = /^\s*(["'`])(?:\\[\s\S]|(?!\1)[^\\\n])*\1\s*:/;
+export const looksLikeBareMembers = (text) => BARE_MEMBERS_RE.test(text);
+
 /** Parse JSON "lỏng". Trả { value, labels } — nhiều giá trị ở cấp ngoài cùng được gom lại */
 export function parseLoose(text) {
+  // Bọc thêm { } (không thêm dòng để số dòng báo lỗi vẫn khớp)
+  if (looksLikeBareMembers(text)) return parseLooseCore(`{${text}\n}`);
+  return parseLooseCore(text);
+}
+
+/** Chuỗi có nội dung là JSON chuẩn (vd. "[{\"field\":\"email\"}]") -> mở thành object / mảng, đệ quy */
+export function expandJsonStrings(v) {
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (!/^(\{[\s\S]*\}|\[[\s\S]*\])$/.test(s)) return v;
+    try { return expandJsonStrings(JSON.parse(s)); } catch { return v; }
+  }
+  if (Array.isArray(v)) return v.map(expandJsonStrings);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, expandJsonStrings(x)]));
+  return v;
+}
+
+function parseLooseCore(text) {
   let i = 0;
   const src = text;
   const pos = (at = i) => {
@@ -841,6 +863,10 @@ export function detectFormat(text) {
     if (looksLikeLog(t)) return 'log';
     return looksLikeJavaToString(t) ? 'java' : 'loose'; // để hiện lỗi cú pháp đúng loại
   }
+  // "key": value, … không có { }; hoặc cả đoạn là 1 chuỗi JSON đã escape: "[{\"a\":1}]"
+  if (looksLikeBareMembers(t) || /^"(?:\\.|[^"\\\n])*"$/.test(t)) {
+    try { parseLoose(t); return 'loose'; } catch { /* thử tiếp */ }
+  }
   // Dòng log: chữ đứng trước rồi mới tới JSON / object -> tiền tố làm key
   if (t[0] === '<') {
     try { parseXml(t); return 'xml'; } catch { /* có thể là log bắt đầu bằng <…> */ }
@@ -871,7 +897,7 @@ export function convertToJson(text, { format = 'auto', typed = true } = {}) {
   const opts = { typed };
   let value;
   switch (fmt) {
-    case 'loose': value = parseLoose(text).value; break;
+    case 'loose': value = parseLoose(text).value; if (typed) value = expandJsonStrings(value); break;
     case 'java': value = parseJavaToString(text, opts); break;
     case 'log': {
       // Nhiều dòng log: trả thêm records để hiển thị theo từng dòng như log gốc
