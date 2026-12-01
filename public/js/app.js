@@ -1575,8 +1575,11 @@ function renderJsonTree(value, indent, records) {
     tog.type = 'button';
     tog.title = 'Thu gọn / mở rộng';
     tog.setAttribute('aria-label', 'Thu gọn / mở rộng');
-    const open = h('span', 'jt-brace', isArr ? '[' : '{');
-    const summary = h('span', 'jt-summary', ` … ${isArr ? ']' : '}'}`);
+    // Màu cặp ngoặc theo cấp lồng (xoay vòng 3 màu) để dễ thấy phạm vi
+    const bc = `jt-b${depth % 3}`;
+    const open = h('span', `jt-brace ${bc}`, isArr ? '[' : '{');
+    const summary = h('span', 'jt-summary', ' … ');
+    summary.append(h('span', bc, isArr ? ']' : '}'));
     const openComma = h('span', 'jt-open-comma', comma);
     const countEl = h('span', 'jt-count', isArr ? `${entries.length} phần tử` : `${entries.length} trường`);
     const actions = h('span', 'jt-actions');
@@ -1588,9 +1591,11 @@ function renderJsonTree(value, indent, records) {
     copyBtn.dataset.act = 'copy';
     actions.append(focusBtn, copyBtn);
     line.append(tog, ...keyEls(), open, summary, openComma, countEl, actions);
-    const children = h('div', 'jt-children');
+    const children = h('div', `jt-children ${bc}`);
+    children.style.setProperty('--jt-guide', pad);
     entries.forEach(([k, x], idx) => children.append(build(x, isArr ? idx : k, [...path, k], depth + 1, idx === entries.length - 1, lvl + 1)));
-    const close = h('div', 'jt-line jt-close', `${isArr ? ']' : '}'}${comma}`);
+    const close = h('div', 'jt-line jt-close');
+    close.append(h('span', `jt-brace ${bc}`, isArr ? ']' : '}'), document.createTextNode(comma));
     close.dataset.ln = ++ln;
     close.style.paddingLeft = pad;
     if (!entries.length) {
@@ -1599,7 +1604,8 @@ function renderJsonTree(value, indent, records) {
       summary.remove();
       openComma.remove();
       countEl.remove();
-      open.textContent = isArr ? `[]${comma}` : `{}${comma}`;
+      open.textContent = isArr ? '[]' : '{}';
+      open.after(comma);
       ln--; // object / mảng rỗng chỉ chiếm 1 dòng
       node.append(line);
       return node;

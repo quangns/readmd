@@ -481,6 +481,17 @@ html.is-resizing, html.is-resizing * { cursor: col-resize !important; user-selec
 .jt-actions button:hover { color: var(--accent); border-color: var(--accent); }
 .jt-node.is-focus > .jt-line { background: var(--accent-tint); }
 .jt-brace { cursor: pointer; }
+/* Cặp ngoặc { } [ ] tô màu theo cấp lồng + đường dọc nhạt cùng màu nối từ dấu mở tới dấu đóng */
+.jt-b0 { --jt-bc: #B7791F; } .jt-b1 { --jt-bc: #A626A4; } .jt-b2 { --jt-bc: #0F8A7E; }
+html[data-theme='dark'] .jt-b0 { --jt-bc: #FFD700; }
+html[data-theme='dark'] .jt-b1 { --jt-bc: #DA70D6; }
+html[data-theme='dark'] .jt-b2 { --jt-bc: #4EC9B0; }
+.jt-brace.jt-b0, .jt-brace.jt-b1, .jt-brace.jt-b2, .jt-summary > span { color: var(--jt-bc); font-weight: 600; }
+.jt-children { position: relative; }
+.jt-children::before {
+  content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--jt-guide, 0ch) + 0.5ch);
+  border-left: 1px solid color-mix(in srgb, var(--jt-bc, var(--line)) 35%, transparent); pointer-events: none;
+}
 .t2j__output { overflow: auto; white-space: pre; }
 .t2j__output.is-error { color: var(--rose); white-space: pre-wrap; }
 .t2j__output .hljs-attr { color: var(--accent); }
