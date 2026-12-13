@@ -1,5 +1,6 @@
 // convertSRS — đọc Markdown, xem trực tiếp hoặc xuất PDF / TXT.
-// Thư viện marked, DOMPurify, hljs, mermaid được nạp dạng global từ /vendor.
+// Thư viện marked, DOMPurify, hljs được nạp dạng global từ /vendor/libs.js;
+// mermaid (~5 MB) chỉ nạp khi cần vẽ sơ đồ (loadMermaid).
 import {
   diagramInfo, toText, slugger, splitFrontmatter, flowchartToSequence, liftDiagramCaptions, escapeSequenceSemicolons,
 } from './srs-core.js';
@@ -180,10 +181,29 @@ const MERMAID_THEMES = {
 };
 
 // mermaid.initialize là cấu hình toàn cục → xếp hàng các lượt render để không lẫn theme
+// mermaid rất nặng → chỉ tải script lần đầu có sơ đồ cần vẽ, các lần sau dùng lại
+let mermaidLoading = null;
+function loadMermaid() {
+  if (window.mermaid) return Promise.resolve();
+  mermaidLoading ??= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = '/vendor/mermaid.js';
+    s.onload = () => resolve();
+    s.onerror = () => {
+      mermaidLoading = null; // cho phép thử lại ở lượt render sau
+      s.remove();
+      reject(new Error('Không tải được thư viện vẽ sơ đồ (mermaid)'));
+    };
+    document.head.append(s);
+  });
+  return mermaidLoading;
+}
+
 let mermaidQueue = Promise.resolve();
 let mermaidSeq = 0;
 function renderMermaid(src, theme) {
   const job = mermaidQueue.then(async () => {
+    await loadMermaid();
     mermaid.initialize({ ...MERMAID_BASE, themeVariables: MERMAID_THEMES[theme] });
     const id = `mmd-${++mermaidSeq}`;
     try {

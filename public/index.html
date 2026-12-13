@@ -8,10 +8,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <script src="/js/boot.js"></script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/vendor/fonts/fonts.css">
-  <link rel="stylesheet" href="/vendor/hljs-github.css">
-  <link rel="stylesheet" href="/css/document.css">
-  <link rel="stylesheet" href="/css/app.css">
+  <!-- Font + highlight.js theme + document.css + app.css, gộp bởi scripts/build.js -->
+  <link rel="stylesheet" href="/vendor/app.css">
 </head>
 <body>
   <header class="topbar">
@@ -422,10 +420,8 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="/vendor/marked.js"></script>
-  <script src="/vendor/purify.js"></script>
-  <script src="/vendor/highlight.js"></script>
-  <script src="/vendor/mermaid.js"></script>
-  <script type="module" src="/js/app.js"></script>
+  <!-- marked + DOMPurify + highlight.js; mermaid chỉ tải khi tài liệu có sơ đồ -->
+  <script src="/vendor/libs.js"></script>
+  <script type="module" src="/vendor/app.js"></script>
 </body>
 </html>
