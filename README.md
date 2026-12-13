@@ -171,7 +171,7 @@ npm run dev          # build + chạy http://localhost:3080
 
 | Lệnh | Tác dụng |
 |---|---|
-| `npm run build` | Copy thư viện / font vào `public/vendor`, sinh `lib/pdf-assets.generated.js` |
+| `npm run build` | Gộp CSS / JS / thư viện vào `public/vendor` (ít request nhất khi mở trang), copy font, sinh `lib/pdf-assets.generated.js` |
 | `npm run dev` | Build rồi chạy server |
 | `npm start` | Chạy server (đã build) |
 
@@ -310,7 +310,9 @@ public/js/srs-core.js    Lõi xử lý dùng chung trình duyệt + API (sơ đ�
 public/js/text2json.js   Chuyển text sang JSON
 public/js/crypto-tools.js  SHA / HMAC, Base64, JWT, cặp khoá, sinh password
 public/js/totp.js        TOTP (RFC 6238) dùng chung trình duyệt + API
-scripts/build.js         Copy thư viện / font vào public/vendor, sinh lib/pdf-assets.generated.js
+scripts/build.js         Gộp CSS / JS / thư viện vào public/vendor, sinh lib/pdf-assets.generated.js
+scripts/make-fonts.py    Sinh font gộp (1 file/độ đậm) vào assets/fonts — chỉ chạy khi đổi font
+assets/fonts/            Font Be Vietnam Pro, JetBrains Mono đã gộp subset tiếng Việt
 server.js                Server Express chỉ dùng khi chạy local
 vercel.json              Cấu hình build + function (bộ nhớ, thời gian, file Chromium)
 desktop/                 Ứng dụng Windows (Electron)
