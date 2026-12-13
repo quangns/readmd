@@ -22,6 +22,7 @@ const el = {
   pasteBox: $('#pasteBox'),
   fileLabel: $('#fileLabel'), fileName: $('#fileName'), fileMeta: $('#fileMeta'),
   btnPdf: $('#btnPdf'), btnTxt: $('#btnTxt'), btnPrint: $('#btnPrint'), btnMd: $('#btnMd'), btnCopyRaw: $('#btnCopyRaw'),
+  btnDownload: $('#btnDownload'), btnMdTop: $('#btnMdTop'), dlWrap: $('#dlWrap'),
   toc: $('#toc'), tocCount: $('#tocCount'),
   empty: $('#empty'), skeleton: $('#skeleton'), doc: $('#doc'), docBody: $('#docBody'),
   rawView: $('#rawView'), optWrap: $('#optWrap'),
@@ -298,6 +299,44 @@ function numberedHtml(html) {
   return splitHtmlLines(html).map((l) => `<span class="code-line">${l}</span>`).join('');
 }
 
+// ---------- Nút sao chép trên khối mã ----------
+const COPY_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+const CHECK_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+/** Bọc mỗi khối mã trong tài liệu (trừ sơ đồ) và thêm nút sao chép ở góc phải */
+function addCodeCopyButtons(root) {
+  for (const pre of $$('pre', root)) {
+    if (pre.closest('.diagram')) continue;
+    const wrap = document.createElement('div');
+    wrap.className = 'code-block';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'code-copy';
+    btn.title = 'Sao chép';
+    btn.setAttribute('aria-label', 'Sao chép mã');
+    btn.innerHTML = COPY_ICON;
+    pre.replaceWith(wrap);
+    wrap.append(pre, btn);
+  }
+}
+/** Nội dung gốc của khối mã: khối có số dòng tách mỗi dòng thành một <span>, nên ghép lại bằng xuống dòng */
+function codeText(pre) {
+  const lines = $$('.code-line', pre);
+  return lines.length ? lines.map((l) => l.textContent).join('\n') : pre.textContent;
+}
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('.code-copy');
+  if (!btn) return;
+  try {
+    await navigator.clipboard.writeText(codeText(btn.parentElement.querySelector('pre')));
+    btn.innerHTML = CHECK_ICON;
+    btn.classList.add('is-done');
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => { btn.innerHTML = COPY_ICON; btn.classList.remove('is-done'); }, 1500);
+  } catch {
+    toast('Trình duyệt chặn ghi clipboard — hãy chọn và sao chép thủ công.', true);
+  }
+});
+
 /** Gắn cột số dòng cho textarea: cuộn đồng bộ, tô đỏ dòng lỗi.
  *  Bắt cả khi nội dung được gán bằng code (ta.value = …) để không phải gọi cập nhật thủ công. */
 function attachLineNumbers(ta) {
@@ -379,6 +418,7 @@ async function render() {
   });
 
   el.docBody.innerHTML = DOMPurify.sanitize(html, { ADD_ATTR: ['data-diagram'] });
+  addCodeCopyButtons(el.docBody);
   state.headings = headings;
   state.title = data.title || (headings.find((h) => h.depth === 1) || headings[0] || {}).text || baseName(state.fileName) || 'Tài liệu';
   document.title = `${state.title} — convertSRS`;
@@ -919,7 +959,7 @@ function loadMarkdown(text, { name = '', source = 'file', size } = {}) {
   el.fileName.textContent = name || (source === 'paste' ? 'Nội dung dán' : 'Tài liệu');
   const bytes = size ?? new Blob([state.markdown]).size;
   el.fileMeta.textContent = `${formatBytes(bytes)} · ${state.markdown.split('\n').length} dòng`;
-  for (const b of [el.btnPdf, el.btnTxt, el.btnPrint, el.btnPdfMenu, el.btnMd, el.btnCopyRaw]) b.disabled = false;
+  for (const b of [el.btnPdf, el.btnTxt, el.btnPrint, el.btnPdfMenu, el.btnMd, el.btnCopyRaw, el.btnDownload, el.btnMdTop]) b.disabled = false;
   setSourceExpanded(false);
 
   return render();
@@ -1084,7 +1124,7 @@ el.btnPdf.addEventListener('click', async () => {
     return toast('Sơ đồ đang được vẽ, thử lại sau giây lát.');
   }
   const clone = el.docBody.cloneNode(true);
-  $$('.diagram__tools', clone).forEach((n) => n.remove());
+  $$('.diagram__tools, .code-copy', clone).forEach((n) => n.remove());
   // PDF luôn nền sáng; sơ đồ được vẽ lại vừa đúng vùng in của khổ giấy đã chọn
   const pdfOptions = { format: $('#optFormat').value, landscape: $('#optOrient').value === 'landscape' };
   const box = pdfDiagramBox(pdfOptions);
@@ -1115,7 +1155,7 @@ el.btnPdf.addEventListener('click', async () => {
     return printFallback();
   }
 
-  el.btnPdf.classList.add('is-busy');
+  el.btnDownload.classList.add('is-busy');
   try {
     const res = await fetch('/api/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload });
     if (!res.ok) {
@@ -1129,12 +1169,54 @@ el.btnPdf.addEventListener('click', async () => {
     toast(`Máy chủ không tạo được PDF (${err.message}). Chuyển sang in bằng trình duyệt.`, true);
     printFallback();
   } finally {
-    el.btnPdf.classList.remove('is-busy');
+    el.btnDownload.classList.remove('is-busy');
   }
 });
 
 el.btnPrint.addEventListener('click', () => { closePrintMenu(); printFallback(); });
 el.btnPdfMenu.addEventListener('click', () => { closePrintMenu(); el.btnPdf.click(); });
+
+// ---------- Nút "Tải xuống": chọn định dạng .pdf / .txt / .md ----------
+// Rê chuột (máy có chuột) hoặc bấm để mở danh sách; chọn xong thì đóng.
+el.btnMdTop.addEventListener('click', () => el.btnMd.click());
+function openDownloadMenu(focusFirst) {
+  el.dlWrap.classList.add('is-open');
+  el.btnDownload.setAttribute('aria-expanded', 'true');
+  if (focusFirst) $('.dl-menu__item', el.dlWrap).focus();
+}
+function closeDownloadMenu() {
+  el.dlWrap.classList.remove('is-open');
+  el.btnDownload.setAttribute('aria-expanded', 'false');
+}
+el.btnDownload.addEventListener('click', (e) => {
+  if (el.dlWrap.classList.contains('is-open')) return closeDownloadMenu();
+  closePrintMenu();
+  openDownloadMenu(e.detail === 0); // e.detail 0 = bấm bằng bàn phím
+});
+el.btnDownload.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); openDownloadMenu(true); }
+});
+$('#dlMenu').addEventListener('click', (e) => {
+  if (!e.target.closest('.dl-menu__item')) return;
+  closeDownloadMenu();
+  // Ẩn menu ngay cả khi chuột vẫn nằm trên nó; rê ra ngoài thì hover hoạt động lại
+  el.dlWrap.classList.add('is-suppressed');
+});
+el.dlWrap.addEventListener('pointerleave', () => el.dlWrap.classList.remove('is-suppressed'));
+$('#dlMenu').addEventListener('keydown', (e) => {
+  const items = $$('.dl-menu__item', el.dlWrap);
+  const i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+  }
+});
+document.addEventListener('pointerdown', (e) => {
+  if (el.dlWrap.classList.contains('is-open') && !e.target.closest('.dl-wrap')) closeDownloadMenu();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && el.dlWrap.classList.contains('is-open')) { closeDownloadMenu(); el.btnDownload.focus(); }
+});
 
 // ---------- Menu tuỳ chọn in (nút máy in) ----------
 const PDF_OPTS_KEY = 'convertsrs-pdf-options';
@@ -1150,6 +1232,7 @@ el.printMenu.addEventListener('change', () => {
 });
 
 function openPrintMenu() {
+  closeDownloadMenu();
   el.printMenu.hidden = false;
   el.btnPrintMenu.setAttribute('aria-expanded', 'true');
   el.btnPrintMenu.classList.add('is-active');

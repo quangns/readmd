@@ -32,7 +32,6 @@
         <button class="segmented__item" role="radio" aria-checked="false" data-theme-option="dark" title="Giao diện tối">Tối</button>
         <button class="segmented__item" role="radio" aria-checked="false" data-theme-option="system" title="Theo cài đặt hệ thống">Hệ thống</button>
       </div>
-      <button class="btn btn--ghost" id="btnTxt" disabled>Tải TXT</button>
       <div class="print-wrap">
         <button class="btn btn--ghost btn--icon" id="btnPrintMenu" aria-haspopup="dialog" aria-expanded="false" aria-controls="printMenu" title="Tuỳ chọn in / PDF">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -62,7 +61,17 @@
           </div>
         </div>
       </div>
-      <button class="btn btn--primary" id="btnPdf" disabled>Tải PDF</button>
+      <div class="dl-wrap" id="dlWrap">
+        <button class="btn btn--primary dl-trigger" id="btnDownload" aria-haspopup="menu" aria-expanded="false" aria-controls="dlMenu" disabled>
+          Tải xuống
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="dl-menu" id="dlMenu" role="menu" aria-label="Chọn định dạng tải xuống">
+          <button class="dl-menu__item" role="menuitem" id="btnPdf" disabled><span>PDF</span><span class="dl-menu__ext">.pdf</span></button>
+          <button class="dl-menu__item" role="menuitem" id="btnTxt" disabled><span>Văn bản thuần</span><span class="dl-menu__ext">.txt</span></button>
+          <button class="dl-menu__item" role="menuitem" id="btnMdTop" disabled><span>Markdown</span><span class="dl-menu__ext">.md</span></button>
+        </div>
+      </div>
     </div>
   </header>
 
