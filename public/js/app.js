@@ -1877,17 +1877,37 @@ const ct = {
   algo: $('#ctAlgo'), fmt: $('#ctDigestFmt'), key: $('#ctKey'), urlSafe: $('#ctUrlSafe'), wrap: $('#ctWrap'),
   copy: $('#ctCopy'), use: $('#ctUse'), save: $('#ctSave'),
   totpDigits: $('#totpDigits'), totpPeriod: $('#totpPeriod'), totpAlgo: $('#totpAlgo'),
+  qrLevel: $('#qrLevel'), qrSize: $('#qrSize'), qrBlob: null,
 };
 const fmtBytes = (n) => (n < 1024 ? `${n} byte` : formatBytes(n));
+
+// Thư viện QR (bundle riêng public/vendor/qr.js) chỉ tải khi mở chế độ QR lần đầu.
+// URL để trong biến để esbuild không gộp vào app.js.
+const QR_LIB_URL = '/vendor/qr.js';
+let qrLoading = null;
+function loadQr() {
+  qrLoading ??= import(QR_LIB_URL).catch((err) => {
+    qrLoading = null; // cho phép thử lại
+    throw new Error('Không tải được thư viện mã QR — kiểm tra mạng rồi thử lại.', { cause: err });
+  });
+  return qrLoading;
+}
+// Ảnh dán vào là data:image/…;base64,… -> bytes ảnh
+function dataUrlImage(text) {
+  const m = /^\s*data:(image\/[\w.+-]+);base64,([\s\S]+)$/i.exec(text);
+  return m ? { type: m[1], bytes: base64ToBytes(m[2]) } : null;
+}
 
 async function runCrypto() {
   if (ct.mode === 'keygen' || ct.mode === 'pwgen') return;
   const seq = ++ct.seq;
   ct.out = '';
   ct.outBytes = null;
-  ct.output.classList.remove('is-error', 'is-binary');
+  ct.qrBlob = null;
+  ct.output.classList.remove('is-error', 'is-binary', 'is-qr');
   ct.outInfo.classList.remove('is-error');
   ct.save.hidden = true;
+  ct.copy.textContent = 'Sao chép';
   const data = ct.file ? ct.file.bytes : null;
   const text = ct.input.value;
   ct.inInfo.textContent = ct.file ? fmtBytes(ct.file.bytes.length) : text ? `${fmtBytes(utf8Bytes(text).length)} · ${[...text].length} ký tự` : '';
@@ -1916,6 +1936,39 @@ async function runCrypto() {
         ct.out = results.map(({ r }) => r?.token ?? '').join('\n');
         const ok = results.find(({ r }) => r)?.r;
         ct.outInfo.textContent = ok ? `TOTP · ${ok.algorithm} · ${ok.digits} số · còn ${ok.remaining} s` : 'lỗi';
+      } else if (ct.mode === 'qrenc') {
+        const src = data ? utf8Text(data) : text;
+        if (src == null) throw new Error('File không phải văn bản — mã QR chỉ tạo được từ văn bản / link.');
+        if (!qrLoading) ct.output.innerHTML = '<span class="muted">Đang tải thư viện mã QR…</span>';
+        const lib = await loadQr();
+        if (seq !== ct.seq) return;
+        const qr = lib.makeQr(src, ct.qrLevel.value);
+        const canvas = lib.drawQr(qr, Number(ct.qrSize.value));
+        canvas.className = 'ct-qr';
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', 'Mã QR');
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (seq !== ct.seq) return;
+        ct.out = src;
+        ct.qrBlob = blob;
+        ct.output.classList.add('is-qr');
+        ct.output.replaceChildren(canvas);
+        ct.copy.textContent = 'Sao chép ảnh';
+        ct.save.hidden = false;
+        ct.outInfo.textContent = `QR phiên bản ${qr.version} · mức ${qr.level} · ${canvas.width} px`;
+      } else if (ct.mode === 'qrdec') {
+        // Nguồn ảnh: file chọn / kéo thả / dán, hoặc chuỗi data:image/…;base64 trong ô nhập
+        const img = data ? { bytes: data, type: ct.file.type } : dataUrlImage(text);
+        if (!img) throw new Error('Chọn file, kéo thả hoặc dán (Ctrl+V) ảnh có mã QR.');
+        if (!qrLoading) ct.output.innerHTML = '<span class="muted">Đang tải thư viện mã QR…</span>';
+        const lib = await loadQr();
+        if (seq !== ct.seq) return;
+        const hit = await lib.readQr(img.bytes, img.type);
+        if (seq !== ct.seq) return;
+        if (!hit) throw new Error('Không tìm thấy mã QR trong ảnh. Thử ảnh rõ hơn, cắt sát vùng mã hoặc chụp thẳng.');
+        ct.out = hit.text;
+        ct.output.textContent = hit.text || '(mã QR rỗng)';
+        ct.outInfo.textContent = `QR phiên bản ${hit.version} · ${[...hit.text].length} ký tự · ${fmtBytes(hit.bytes.length)}`;
       } else if (ct.mode === 'b64enc') {
         ct.out = bytesToBase64(data || utf8Bytes(text), { urlSafe: ct.urlSafe.checked, wrap: ct.wrap.checked });
         ct.outInfo.textContent = `${ct.urlSafe.checked ? 'Base64URL' : 'Base64'} · ${ct.out.replace(/\n/g, '').length} ký tự`;
@@ -1989,6 +2042,8 @@ function sniffType(b) {
 }
 
 function setCryptoMode(mode) {
+  // Ảnh dùng để đọc mã QR không có nghĩa khi tạo mã QR -> quay về ô văn bản
+  if (mode === 'qrenc' && ct.file?.type?.startsWith('image/')) clearCryptoFile();
   ct.mode = mode;
   $$('[data-ct-mode]').forEach((b) => {
     const on = b.dataset.ctMode === mode;
@@ -1997,6 +2052,8 @@ function setCryptoMode(mode) {
   });
   $$('[data-ct-for]').forEach((e) => { e.hidden = !e.dataset.ctFor.split(' ').includes(mode); });
   ct.input.placeholder = mode === 'b64dec' ? 'Dán chuỗi Base64 cần giải mã…'
+    : mode === 'qrenc' ? 'Nhập văn bản hoặc link cần tạo mã QR…'
+    : mode === 'qrdec' ? 'Bấm "Chọn file…", kéo thả hoặc dán (Ctrl+V) ảnh có mã QR vào đây.\nCũng nhận chuỗi data:image/png;base64,…'
     : mode === 'totp' ? 'Dán secret 2FA (Base32, vd. JBSWY3DPEHPK3PXP) hoặc otpauth://totp/…\nMỗi dòng một tài khoản.'
     : 'Nhập hoặc dán văn bản cần xử lý…';
   if (mode === 'pwgen' && !pw.value) makePassword();
@@ -2007,21 +2064,31 @@ let ctTimer;
 const ctLater = () => { clearTimeout(ctTimer); ctTimer = setTimeout(runCrypto, 150); };
 ct.input.addEventListener('input', ctLater);
 ct.key.addEventListener('input', ctLater);
-for (const c of [ct.algo, ct.fmt, ct.urlSafe, ct.wrap, ct.totpDigits, ct.totpPeriod, ct.totpAlgo]) c.addEventListener('change', runCrypto);
+for (const c of [ct.algo, ct.fmt, ct.urlSafe, ct.wrap, ct.totpDigits, ct.totpPeriod, ct.totpAlgo, ct.qrLevel, ct.qrSize]) c.addEventListener('change', runCrypto);
 
+const ctThumb = $('#ctFileThumb');
 function clearCryptoFile() {
   ct.file = null;
   $('#ctFileBar').hidden = true;
+  if (ctThumb.src) URL.revokeObjectURL(ctThumb.src);
+  ctThumb.removeAttribute('src');
+  ctThumb.hidden = true;
   ct.input.disabled = false;
 }
-async function loadCryptoFile(f) {
+async function loadCryptoFile(f, { run = true } = {}) {
   if (!f) return;
   if (f.size > 50 * 1024 * 1024) return toast('File lớn hơn 50 MB.', true);
-  ct.file = { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
+  clearCryptoFile();
+  ct.file = { name: f.name, type: f.type, bytes: new Uint8Array(await f.arrayBuffer()) };
+  // Ảnh: hiện ảnh thu nhỏ để biết đang đọc ảnh nào (hữu ích khi dán ảnh chụp màn hình)
+  if (/^image\//.test(f.type)) {
+    ctThumb.src = URL.createObjectURL(f);
+    ctThumb.hidden = false;
+  }
   $('#ctFileName').textContent = `${f.name} (${fmtBytes(f.size)})`;
   $('#ctFileBar').hidden = false;
   ct.input.disabled = true;
-  runCrypto();
+  if (run) runCrypto();
 }
 $('#ctFile').addEventListener('change', (e) => {
   const f = e.target.files[0];
@@ -2030,8 +2097,30 @@ $('#ctFile').addEventListener('change', (e) => {
 });
 $('#ctFileClear').addEventListener('click', () => { clearCryptoFile(); runCrypto(); ct.input.focus(); });
 $('#ctClear').addEventListener('click', () => { clearCryptoFile(); ct.input.value = ''; runCrypto(); ct.input.focus(); });
+// Dán ảnh (Ctrl+V) khi ở chế độ Đọc mã QR: ảnh chụp màn hình trong clipboard thành file đầu vào
+document.addEventListener('paste', (e) => {
+  if (document.documentElement.dataset.app !== 'crypto' || ct.mode !== 'qrdec') return;
+  const f = Array.from(e.clipboardData?.files || []).find((x) => x.type.startsWith('image/'));
+  if (!f) return;
+  e.preventDefault();
+  const ext = f.type.split('/')[1].replace('jpeg', 'jpg').replace(/\+.*/, '');
+  loadCryptoFile(new File([f], f.name && f.name !== 'image.png' ? f.name : `ảnh dán.${ext}`, { type: f.type }));
+});
+async function pasteClipboardImage() {
+  if (!navigator.clipboard?.read) return false;
+  for (const item of await navigator.clipboard.read()) {
+    const type = item.types.find((t) => t.startsWith('image/'));
+    if (type) {
+      const blob = await item.getType(type);
+      await loadCryptoFile(new File([blob], 'ảnh dán.' + type.split('/')[1].replace('jpeg', 'jpg').replace(/\+.*/, ''), { type }));
+      return true;
+    }
+  }
+  return false;
+}
 $('#ctPaste').addEventListener('click', async () => {
   try {
+    if (ct.mode === 'qrdec' && await pasteClipboardImage().catch(() => false)) return;
     clearCryptoFile();
     ct.input.value = await navigator.clipboard.readText();
     runCrypto();
@@ -2041,6 +2130,15 @@ $('#ctPaste').addEventListener('click', async () => {
   }
 });
 ct.copy.addEventListener('click', async () => {
+  if (ct.mode === 'qrenc' && ct.qrBlob) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': ct.qrBlob })]);
+      toast('Đã sao chép ảnh mã QR.');
+    } catch {
+      toast('Trình duyệt không cho sao chép ảnh — hãy bấm "Tải file".', true);
+    }
+    return;
+  }
   try {
     await navigator.clipboard.writeText(ct.out);
     toast('Đã sao chép kết quả.');
@@ -2048,15 +2146,22 @@ ct.copy.addEventListener('click', async () => {
     toast('Trình duyệt không cho phép sao chép.', true);
   }
 });
-ct.use.addEventListener('click', () => {
+ct.use.addEventListener('click', async () => {
+  // Tạo QR -> Đọc QR với chính ảnh vừa tạo, để kiểm tra quét được
+  if (ct.mode === 'qrenc' && ct.qrBlob) {
+    await loadCryptoFile(new File([ct.qrBlob], 'ma-qr.png', { type: 'image/png' }), { run: false });
+    return setCryptoMode('qrdec');
+  }
   clearCryptoFile();
   ct.input.value = ct.out;
   // Vừa mã hoá Base64 thì chuyển sang giải mã (và ngược lại) cho tiện kiểm tra
   if (ct.mode === 'b64enc') setCryptoMode('b64dec');
   else if (ct.mode === 'b64dec') setCryptoMode('b64enc');
+  else if (ct.mode === 'qrdec') setCryptoMode('qrenc');
   else runCrypto();
 });
 ct.save.addEventListener('click', () => {
+  if (ct.mode === 'qrenc' && ct.qrBlob) return downloadBlob(ct.qrBlob, 'ma-qr.png');
   if (!ct.outBytes) return;
   const ext = sniffType(ct.outBytes) || (utf8Text(ct.outBytes) != null ? 'txt' : 'bin');
   downloadBlob(new Blob([ct.outBytes]), `giai-ma-base64.${ext}`);
