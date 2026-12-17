@@ -4,6 +4,7 @@
 //  - public/vendor/libs.js   : marked + DOMPurify + highlight.js (1 file thư viện)
 //  - public/vendor/app.js    : public/js/app.js và các module nó import, bundle bằng esbuild
 //  - public/vendor/mermaid.js: chỉ tải khi tài liệu có sơ đồ (xem loadMermaid trong app.js)
+//  - public/vendor/qr.js     : tạo / đọc mã QR, chỉ tải khi mở chế độ QR (xem loadQr trong app.js)
 //  - public/vendor/fonts/    : mỗi độ đậm 1 file woff2 (đã gộp subset, sinh bởi scripts/make-fonts.py)
 // Đồng thời sinh lib/pdf-assets.generated.js (font base64 + CSS) để serverless function nhúng vào HTML in PDF.
 import fs from 'node:fs';
@@ -61,6 +62,16 @@ await build({
   target: 'es2022',
   minify: true,
   sourcemap: 'linked',
+  logLevel: 'warning',
+});
+// Thư viện QR: bundle riêng, app.js nạp bằng import() động khi cần
+await build({
+  entryPoints: [path.join(PUBLIC, 'js/qr.js')],
+  outfile: path.join(VENDOR, 'qr.js'),
+  bundle: true,
+  format: 'esm',
+  target: 'es2022',
+  minify: true,
   logLevel: 'warning',
 });
 

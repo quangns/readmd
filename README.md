@@ -1,6 +1,6 @@
 # convertSRS — Đọc Markdown, xuất PDF / TXT, sơ đồ Mermaid vector
 
-> Công cụ web và ứng dụng Windows để **đọc tài liệu đặc tả yêu cầu phần mềm (SRS) viết bằng Markdown**, **chuyển Markdown sang PDF** có mục lục, trang bìa, đánh số trang và **sơ đồ Mermaid dạng vector**. Kèm bộ công cụ cho lập trình viên: **Text → JSON** (format JSON, chuyển log / Java `toString()` / CSV sang JSON, xem XML / SOAP dạng cây thẻ), **SHA-256 / HMAC**, **Base64 encode / decode**, **giải mã JWT**, **sinh cặp khoá RSA / ECDSA / Ed25519**, **mã 2FA (TOTP)** và **sinh password ngẫu nhiên**. Mọi xử lý mã hoá chạy ngay trên trình duyệt, dữ liệu không rời khỏi máy.
+> Công cụ web và ứng dụng Windows để **đọc tài liệu đặc tả yêu cầu phần mềm (SRS) viết bằng Markdown**, **chuyển Markdown sang PDF** có mục lục, trang bìa, đánh số trang và **sơ đồ Mermaid dạng vector**. Kèm bộ công cụ cho lập trình viên: **Text → JSON** (format JSON, chuyển log / Java `toString()` / CSV sang JSON, xem XML / SOAP dạng cây thẻ), **SHA-256 / HMAC**, **Base64 encode / decode**, **tạo / đọc mã QR**, **giải mã JWT**, **sinh cặp khoá RSA / ECDSA / Ed25519**, **mã 2FA (TOTP)** và **sinh password ngẫu nhiên**. Mọi xử lý mã hoá chạy ngay trên trình duyệt, dữ liệu không rời khỏi máy.
 
 [![Node.js ≥ 20](https://img.shields.io/badge/Node.js-%E2%89%A5%2020-339933?logo=node.js&logoColor=white)](#chạy-local)
 [![Deploy on Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?logo=vercel&logoColor=white)](#deploy-lên-vercel)
@@ -8,7 +8,7 @@
 [![Mermaid](https://img.shields.io/badge/Diagrams-Mermaid-FF3670?logo=mermaid&logoColor=white)](#sơ-đồ-mermaid)
 [![Vanilla JS](https://img.shields.io/badge/Frontend-Vanilla%20JS-F7DF1E?logo=javascript&logoColor=black)](#kiến-trúc--công-nghệ)
 
-**Từ khoá:** Markdown to PDF · Markdown viewer · SRS document · Mermaid to PDF / SVG / PNG · flowchart to sequence diagram · JSON formatter · log to JSON · XML formatter · SOAP viewer · Java toString to JSON · CSV to JSON · SHA-256 online · HMAC · Base64 encoder / decoder · JWT decoder · RSA / ECDSA / Ed25519 key generator · PEM / JWK · TOTP 2FA · password generator · Vercel · Electron.
+**Từ khoá:** Markdown to PDF · Markdown viewer · SRS document · Mermaid to PDF / SVG / PNG · flowchart to sequence diagram · JSON formatter · log to JSON · XML formatter · SOAP viewer · Java toString to JSON · CSV to JSON · SHA-256 online · HMAC · Base64 encoder / decoder · QR code generator / reader · JWT decoder · RSA / ECDSA / Ed25519 key generator · PEM / JWK · TOTP 2FA · password generator · Vercel · Electron.
 
 **🌐 Dùng thử ngay:** [readmd-flax.vercel.app](https://readmd-flax.vercel.app) · Mở thẳng [Text → JSON](https://readmd-flax.vercel.app/#json) · [Mã hoá / Base64](https://readmd-flax.vercel.app/#crypto)
 
@@ -62,7 +62,7 @@ Thanh menu trên cùng có 3 ứng dụng. Mở thẳng bằng đường dẫn:
 |---|---|---|
 | **convertSRS** | `/` | Đọc tài liệu, sidebar mục lục, các tab Đọc / Markdown gốc / Soạn / Bản TXT |
 | **Text → JSON** | `/#json` | Chuyển đủ loại text sang JSON chuẩn (toàn màn hình) |
-| **Mã hoá / Base64** | `/#crypto` | SHA, Base64, JWT, cặp khoá, 2FA, sinh password (toàn màn hình) |
+| **Mã hoá / Base64** | `/#crypto` | SHA, Base64, mã QR, JWT, cặp khoá, 2FA, sinh password (toàn màn hình) |
 
 ### 1. Đọc tài liệu Markdown / SRS
 
@@ -129,6 +129,8 @@ Tiện ích đi kèm:
 | **SHA-256 / băm** | SHA-256, SHA-1, SHA-384, SHA-512; tuỳ chọn khoá **HMAC**; kết quả hex / HEX / Base64. Băm một chiều, không giải mã ngược được |
 | **Mã hoá Base64** | Văn bản UTF-8 hoặc file; tuỳ chọn **Base64URL**, ngắt dòng 76 ký tự |
 | **Giải mã Base64** | Tự nhận Base64URL, thiếu `=`, xuống dòng, tiền tố `data:…;base64,`, `Bearer`; **JWT** được giải từng phần kèm giờ `iat` / `exp`; dữ liệu nhị phân hiện hex và tải về được |
+| **Tạo mã QR** | Văn bản / link UTF-8 (có dấu, emoji) → ảnh mã QR; chọn mức sửa lỗi L / M / Q / H và cỡ ảnh; **Sao chép ảnh**, **Tải file** `.png`; "Dùng làm đầu vào" để đọc thử lại chính mã vừa tạo |
+| **Đọc mã QR** | Chọn file, kéo thả hoặc **dán (Ctrl+V) ảnh chụp màn hình** có mã QR (PNG, JPG, WebP, GIF, SVG), hoặc chuỗi `data:image/…;base64,`; ra văn bản để sao chép. Thư viện QR chỉ tải khi mở chế độ QR |
 | **Sinh cặp khoá** | RSA 2048 / 3072 / 4096 (RSA-OAEP, RS256, PS256), ECDSA và ECDH P-256 / 384 / 521, Ed25519, X25519, AES-GCM 128 / 192 / 256, HMAC 256 / 384 / 512. Xuất PEM (PKCS#8 / SPKI), PEM PKCS#1 (RSA), JWK, Base64 DER, Base64 / Hex. Kèm vân tay SHA-256, tự kiểm tra cặp khoá, nút "Tải cả 2 file" |
 | **Mã 2FA (TOTP)** | Dán secret Base32 hoặc `otpauth://totp/…` (mỗi dòng một tài khoản); mã 6 / 8 số tự đổi theo chu kỳ 60 s (mặc định) hoặc 30 s; SHA-1 / 256 / 512; có [API `GET /api/2fa`](#get-api2fa--mã-2fa-totp) |
 | **Sinh password** | Số ký tự 4–128; bật / tắt chữ hoa, chữ thường, số, ký tự đặc biệt (sửa được danh sách ký tự đặc biệt); bỏ ký tự dễ nhầm (`O0`, `l1`…). Mỗi nhóm được chọn có ít nhất một ký tự; nút **Đổi password**, **Sao chép**, thanh độ mạnh và số bit entropy |

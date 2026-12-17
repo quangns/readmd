@@ -503,7 +503,7 @@ html[data-theme='dark'] .jt-b2 { --jt-bc: #4EC9B0; }
 }
 
 /* Tab Mã hoá / Base64 */
-.segmented.segmented--mode { grid-template-columns: repeat(6, auto); margin: 0; }
+.segmented.segmented--mode { grid-template-columns: repeat(8, auto); margin: 0; }
 .kg { display: grid; gap: 0.75rem; }
 .kg[hidden], .t2j__grid[hidden] { display: none; }
 .kg-info {
@@ -855,3 +855,10 @@ html[data-theme='dark'] .hljs-deletion { color: #FFDCD7; background-color: #6706
   .pane[data-pane='preview'] { display: block !important; }
   .paper { border: 0; box-shadow: none; padding: 0; max-width: none; }
 }
+
+/* Mã QR: ảnh tạo ra nằm giữa ô kết quả; ảnh thu nhỏ của file đầu vào trong thanh file */
+.ct-output.is-qr { display: grid; place-items: center; white-space: normal; padding: 1.5rem; }
+.ct-qr { display: block; width: min(100%, 360px); height: auto; image-rendering: pixelated; border-radius: 0.25rem; box-shadow: 0 0 0 1px var(--line); }
+.ct-filebar__name { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.ct-filethumb { width: 32px; height: 32px; object-fit: contain; border-radius: 0.25rem; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.ct-filethumb[hidden] { display: none; }
