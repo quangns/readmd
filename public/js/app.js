@@ -1664,9 +1664,9 @@ function renderJsonTree(value, indent, records) {
     const wrap = h('div', 'jt-xml');
     if (key !== undefined) {
       // "tiền tố log": ở dòng riêng, XML xuống dòng dưới và lùi thêm 1 cấp
-      const keyLine = h('div', 'jt-line jt-keyline');
+      const keyLine = h('div', 'jt-line jt-leaf jt-keyline');
       keyLine.dataset.ln = ++ln;
-      keyLine.style.paddingLeft = `${lvl * indent}ch`;
+      keyLine.style.paddingLeft = `calc(${lvl * indent}ch + ${LEAF_HANG})`;
       keyLine.append(h('span', 'hljs-attr', JSON.stringify(key)), h('span', null, ':'));
       wrap.append(keyLine);
       lvl++;
@@ -1697,9 +1697,9 @@ function renderJsonTree(value, indent, records) {
     node._value = v;
     if (breakAfterKey(key, v)) {
       // Dòng riêng cho key dài, dấu mở xuống dòng dưới và lùi thêm 1 cấp
-      const keyLine = h('div', 'jt-line jt-keyline');
+      const keyLine = h('div', 'jt-line jt-leaf jt-keyline');
       keyLine.dataset.ln = ++ln;
-      keyLine.style.paddingLeft = pad;
+      keyLine.style.paddingLeft = `calc(${pad} + ${LEAF_HANG})`;
       keyLine.append(h('span', 'hljs-attr', JSON.stringify(key)), h('span', null, ':'));
       node.append(keyLine);
       key = undefined;
