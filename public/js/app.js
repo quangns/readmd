@@ -1553,7 +1553,42 @@ function runT2j() {
 /** Kết quả dạng văn bản có số dòng (thu gọn 1 dòng / quá lớn để dựng cây) */
 function t2jPlain() {
   const language = t2j.value instanceof XmlDoc ? 'xml' : 'json';
-  t2j.output.innerHTML = `<div class="code-ln" style="--ln-digits:${Math.max(2, String(t2j.json.split('\n').length).length)}">${numberedHtml(hljs.highlight(t2j.json, { language }).value)}</div>`;
+  t2j.output.innerHTML = `<div class="code-ln" style="--ln-digits:${Math.max(2, String(t2j.json.split('\n').length).length)}">${numberedHtml(keepWordsHtml(hljs.highlight(t2j.json, { language }).value))}</div>`;
+}
+// ---------- Ngắt dòng kết quả: tối đa 80 ký tự / dòng, chỉ xuống dòng ở khoảng trắng ----------
+// CSS (white-space: pre-wrap + max-width 80ch) lo việc xuống dòng; trình duyệt mặc định còn ngắt sau "-", "/", "?"…
+// nên mỗi cụm không có khoảng trắng chứa dấu câu (abc-def, a/b?c=1) được bọc trong span nowrap để không bị cắt đôi.
+// Chỉ đổi phần hiển thị: nội dung sao chép / tải về (t2j.json) không có dấu xuống dòng thêm.
+const LEAF_HANG = '2ch'; // dòng tiếp theo của một giá trị dài lùi vào 2 ký tự
+const WORD_BREAKABLE_RE = /\S*[^\s\p{L}\p{N}]\S*/gu;
+const hasBreakable = (s) => /\S[^\s\p{L}\p{N}]|[^\s\p{L}\p{N}]\S/u.test(s);
+/** Bọc các cụm dễ bị ngắt trong các text node của cây (bỏ qua nút bấm) */
+function keepWordsTogether(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement.closest('button') || !hasBreakable(n.data) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const n of nodes) {
+    const frag = document.createDocumentFragment();
+    let at = 0;
+    for (const m of n.data.matchAll(WORD_BREAKABLE_RE)) {
+      if (m[0].length < 2) continue;
+      if (m.index > at) frag.append(n.data.slice(at, m.index));
+      const w = document.createElement('span');
+      w.className = 'nobr';
+      w.textContent = m[0];
+      frag.append(w);
+      at = m.index + m[0].length;
+    }
+    if (at < n.data.length) frag.append(n.data.slice(at));
+    n.replaceWith(frag);
+  }
+}
+/** Như trên cho HTML đã tô màu của hljs: chỉ xử lý phần chữ nằm ngoài thẻ (thực thể &quot;… không chứa khoảng trắng nên không bị tách) */
+function keepWordsHtml(html) {
+  return html.split(/(<[^>]*>)/).map((part, k) => (k % 2 || !hasBreakable(part) ? part
+    : part.replace(WORD_BREAKABLE_RE, (w) => (w.length < 2 ? w : `<span class="nobr">${w}</span>`)))).join('');
 }
 // ---------- Cây JSON thu gọn được ----------
 // Mỗi object / mảng là một .jt-node: dòng mở (nút ▾, key, dấu mở, tóm tắt khi thu gọn), các con, dòng đóng.
@@ -1582,9 +1617,9 @@ function renderJsonTree(value, indent, records) {
     return e;
   };
   const xmlLine = (text, lvl) => {
-    const line = h('div', 'jt-line');
+    const line = h('div', 'jt-line jt-leaf');
     line.dataset.ln = ++ln;
-    line.style.paddingLeft = `${lvl * indent}ch`;
+    line.style.paddingLeft = `calc(${lvl * indent}ch + ${LEAF_HANG})`;
     line.append(xmlHtml(text));
     return line;
   };
@@ -1648,9 +1683,9 @@ function renderJsonTree(value, indent, records) {
     const comma = last ? '' : ',';
     const keyEls = () => (key === undefined ? [] : [h('span', 'hljs-attr', typeof key === 'number' ? '' : JSON.stringify(key)), h('span', null, typeof key === 'number' ? '' : ': ')]);
     if (!v || typeof v !== 'object') {
-      const line = h('div', 'jt-line');
+      const line = h('div', 'jt-line jt-leaf');
       line.dataset.ln = ++ln;
-      line.style.paddingLeft = pad;
+      line.style.paddingLeft = `calc(${pad} + ${LEAF_HANG})`;
       line.append(...keyEls(), scalar(v), document.createTextNode(comma));
       return line;
     }
@@ -1723,7 +1758,8 @@ function renderJsonTree(value, indent, records) {
       // Log nhiều dòng: dòng không có JSON giữ nguyên, dòng có JSON -> "tiền tố": cây JSON
       for (const r of records) {
         if (typeof r === 'string') {
-          const raw = h('div', 'jt-line jt-raw', r);
+          const raw = h('div', 'jt-line jt-leaf jt-raw', r);
+          raw.style.paddingLeft = LEAF_HANG;
           raw.dataset.ln = ++ln;
           tree.append(raw);
         } else {
@@ -1734,6 +1770,7 @@ function renderJsonTree(value, indent, records) {
       tree.append(build(value, undefined, [], 0, true));
     }
     tree.style.setProperty('--ln-digits', String(Math.max(2, String(ln).length)));
+    keepWordsTogether(tree);
   } catch {
     // JSON quá lớn: hiện dạng văn bản để không làm chậm trình duyệt
     t2jPlain();
