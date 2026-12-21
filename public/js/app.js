@@ -1555,8 +1555,8 @@ function t2jPlain() {
   const language = t2j.value instanceof XmlDoc ? 'xml' : 'json';
   t2j.output.innerHTML = `<div class="code-ln" style="--ln-digits:${Math.max(2, String(t2j.json.split('\n').length).length)}">${numberedHtml(keepWordsHtml(hljs.highlight(t2j.json, { language }).value))}</div>`;
 }
-// ---------- Ngắt dòng kết quả: tối đa 80 ký tự / dòng, chỉ xuống dòng ở khoảng trắng ----------
-// CSS (white-space: pre-wrap + max-width 80ch) lo việc xuống dòng; trình duyệt mặc định còn ngắt sau "-", "/", "?"…
+// ---------- Ngắt dòng kết quả: tối đa 120 ký tự / dòng, chỉ xuống dòng ở khoảng trắng ----------
+// CSS (white-space: pre-wrap + max-width 120ch) lo việc xuống dòng; trình duyệt mặc định còn ngắt sau "-", "/", "?"…
 // nên mỗi cụm không có khoảng trắng chứa dấu câu (abc-def, a/b?c=1) được bọc trong span nowrap để không bị cắt đôi.
 // Chỉ đổi phần hiển thị: nội dung sao chép / tải về (t2j.json) không có dấu xuống dòng thêm.
 const LEAF_HANG = '2ch'; // dòng tiếp theo của một giá trị dài lùi vào 2 ký tự

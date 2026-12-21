@@ -424,9 +424,11 @@ html.is-resizing, html.is-resizing * { cursor: col-resize !important; user-selec
 /* Kết quả JSON dạng văn bản và cây: số dòng bên trái */
 .t2j__output .code-ln { counter-reset: ln; }
 .t2j__output .code-line { display: block; position: relative; padding-left: calc(var(--ln-digits, 2) * 1ch + 1.4rem); min-height: 1.6em; }
-/* Mỗi dòng kết quả hiển thị tối đa 80 ký tự (tính cả thụt lề), chỉ xuống dòng ở khoảng trắng — xem keepWordsTogether() */
-.t2j__output .code-line { box-sizing: border-box; max-width: calc(var(--ln-digits, 2) * 1ch + 1.4rem + 80ch); white-space: pre-wrap; }
+/* Mỗi dòng kết quả hiển thị tối đa 120 ký tự (tính cả thụt lề), chỉ xuống dòng ở khoảng trắng — xem keepWordsTogether() */
+.t2j__output .code-line { box-sizing: border-box; max-width: calc(var(--ln-digits, 2) * 1ch + 1.4rem + 120ch); white-space: pre-wrap; }
 .t2j__output .nobr { white-space: nowrap; }
+/* Khung kết quả hẹp hơn 120 ký tự: vẫn ngắt ở 120 và cuộn ngang, không ngắt sớm theo bề rộng khung */
+.t2j__output .code-ln, .t2j__output .jt { width: max-content; min-width: 100%; box-sizing: border-box; }
 .t2j__output .code-line::before, .jt-line::before {
   position: absolute; left: 0; top: 0; bottom: 0;
   width: calc(var(--ln-digits, 2) * 1ch + 0.6rem); padding-right: 0.5rem;
@@ -456,12 +458,12 @@ html.is-resizing, html.is-resizing * { cursor: col-resize !important; user-selec
 .jt-focus__path { color: var(--accent); background: var(--accent-tint); padding: 0.1rem 0.4rem; border-radius: 0.3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
 .jt { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.6; --jt-gutter: calc(var(--ln-digits, 2) * 1ch + 1.1rem); padding-left: calc(var(--jt-gutter) + 1.3em); }
 .jt-line { position: relative; display: flex; align-items: baseline; min-height: 1.6em; white-space: pre; border-radius: 0.3rem; }
-/* Dòng giá trị (không có nút thu gọn): chữ chảy liền key -> giá trị, quá 80 ký tự thì xuống dòng ở khoảng trắng,
+/* Dòng giá trị (không có nút thu gọn): chữ chảy liền key -> giá trị, quá 120 ký tự thì xuống dòng ở khoảng trắng,
    dòng tiếp lùi vào 2 ký tự (padding-left = thụt lề + 2ch, text-indent kéo dòng đầu về đúng thụt lề) */
-.jt-leaf { display: block; box-sizing: border-box; max-width: 80ch; white-space: pre-wrap; text-indent: -2ch; }
+.jt-leaf { display: block; box-sizing: border-box; max-width: 120ch; white-space: pre-wrap; text-indent: -2ch; }
 .jt-leaf::before { text-indent: 0; }
-/* Dòng mở object / mảng (có nút thu gọn): key dài cũng xuống dòng trong giới hạn 80 ký tự */
-.jt-line:not(.jt-leaf) { box-sizing: border-box; max-width: 80ch; white-space: pre-wrap; }
+/* Dòng mở object / mảng (có nút thu gọn): key dài cũng xuống dòng trong giới hạn 120 ký tự */
+.jt-line:not(.jt-leaf) { box-sizing: border-box; max-width: 120ch; white-space: pre-wrap; }
 /* Số dòng của cây JSON: nằm trong cột trái, theo bản in đẹp của JSON (thu gọn thì nhảy cóc) */
 .jt-line::before { content: attr(data-ln); left: calc(-1 * var(--jt-gutter) - 1.3em); padding-right: 0.5rem; width: calc(var(--jt-gutter) - 1.1rem); }
 .jt-line:hover { background: var(--wash); }
