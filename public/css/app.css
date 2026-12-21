@@ -460,6 +460,8 @@ html.is-resizing, html.is-resizing * { cursor: col-resize !important; user-selec
    dòng tiếp lùi vào 2 ký tự (padding-left = thụt lề + 2ch, text-indent kéo dòng đầu về đúng thụt lề) */
 .jt-leaf { display: block; box-sizing: border-box; max-width: 80ch; white-space: pre-wrap; text-indent: -2ch; }
 .jt-leaf::before { text-indent: 0; }
+/* Dòng mở object / mảng (có nút thu gọn): key dài cũng xuống dòng trong giới hạn 80 ký tự */
+.jt-line:not(.jt-leaf) { box-sizing: border-box; max-width: 80ch; white-space: pre-wrap; }
 /* Số dòng của cây JSON: nằm trong cột trái, theo bản in đẹp của JSON (thu gọn thì nhảy cóc) */
 .jt-line::before { content: attr(data-ln); left: calc(-1 * var(--jt-gutter) - 1.3em); padding-right: 0.5rem; width: calc(var(--jt-gutter) - 1.1rem); }
 .jt-line:hover { background: var(--wash); }
