@@ -1837,6 +1837,18 @@ $('#jtUnfocus').addEventListener('click', () => { jtNodes().forEach((n) => setCo
 let t2jTimer;
 t2j.input.addEventListener('input', () => { clearTimeout(t2jTimer); t2jTimer = setTimeout(runT2j, 250); });
 for (const c of [t2j.format, t2j.indent, t2j.typed]) c.addEventListener('change', runT2j);
+// Hiện dòng gốc: tắt ngắt dòng 120 ký tự của khung kết quả (chỉ đổi CSS, không dựng lại), nhớ lựa chọn
+{
+  const KEY = 'convertsrs.t2jRawLines';
+  const box = $('#t2jRawLines');
+  const apply = () => t2j.output.classList.toggle('is-raw-lines', box.checked);
+  try { box.checked = localStorage.getItem(KEY) === '1'; } catch { /* chế độ riêng tư */ }
+  apply();
+  box.addEventListener('change', () => {
+    apply();
+    try { localStorage.setItem(KEY, box.checked ? '1' : '0'); } catch { /* chế độ riêng tư */ }
+  });
+}
 // Tab trong ô nhập: chèn tab thay vì chuyển focus (dán dữ liệu TSV / thụt lề)
 t2j.input.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab' || e.shiftKey) return;

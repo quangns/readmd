@@ -429,6 +429,8 @@ html.is-resizing, html.is-resizing * { cursor: col-resize !important; user-selec
 .t2j__output .nobr { white-space: nowrap; }
 /* Khung kết quả hẹp hơn 120 ký tự: vẫn ngắt ở 120 và cuộn ngang, không ngắt sớm theo bề rộng khung */
 .t2j__output .code-ln, .t2j__output .jt { width: max-content; min-width: 100%; box-sizing: border-box; }
+/* Tuỳ chọn "Hiện dòng gốc": không xuống dòng, mỗi dòng dài bao nhiêu hiện bấy nhiêu (cuộn ngang) */
+.t2j__output.is-raw-lines .code-line, .t2j__output.is-raw-lines .jt-line { max-width: none; white-space: pre; }
 .t2j__output .code-line::before, .jt-line::before {
   position: absolute; left: 0; top: 0; bottom: 0;
   width: calc(var(--ln-digits, 2) * 1ch + 0.6rem); padding-right: 0.5rem;
