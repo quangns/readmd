@@ -3,6 +3,7 @@
 // mermaid (~5 MB) chỉ nạp khi cần vẽ sơ đồ (loadMermaid).
 import {
   diagramInfo, toText, slugger, splitFrontmatter, flowchartToSequence, liftDiagramCaptions, escapeSequenceSemicolons,
+  emptySubgraphsToNodes,
 } from './srs-core.js';
 import {
   FORMATS as T2J_FORMATS, convertToJson, XmlDoc, xmlOpenTag, xmlIsInline, xmlCompact, xmlBlockChildren,
@@ -208,7 +209,7 @@ function renderMermaid(src, theme) {
     mermaid.initialize({ ...MERMAID_BASE, themeVariables: MERMAID_THEMES[theme] });
     const id = `mmd-${++mermaidSeq}`;
     try {
-      return (await mermaid.render(id, escapeSequenceSemicolons(src))).svg;
+      return (await mermaid.render(id, emptySubgraphsToNodes(escapeSequenceSemicolons(src)))).svg;
     } finally {
       document.getElementById(id)?.remove();
       document.getElementById('d' + id)?.remove();

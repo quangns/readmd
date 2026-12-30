@@ -259,16 +259,37 @@ export function liftDiagramCaptions(markdown) {
   );
 }
 
+/** Dấu nháy dính sau dòng đóng khối mermaid (``` "), hay gặp khi copy đoạn văn bọc trong "…":
+ *  Markdown không coi đó là dòng đóng nên phần còn lại của tài liệu bị nuốt vào sơ đồ và báo lỗi cú pháp.
+ *  Tách phần dư xuống dòng dưới. */
+export function closeStrayFences(markdown) {
+  let open = null; // khối đang mở: { fence, mermaid }
+  return markdown.split('\n').map((line) => {
+    const m = line.match(/^\s*(`{3,}|~{3,})[ \t]*(.*?)\s*$/);
+    if (!m) return line;
+    const [, fence, rest] = m;
+    if (!open) {
+      if (fence[0] === '~' || !rest.includes('`')) open = { fence, mermaid: /^mermaid\b/i.test(rest) };
+      return line;
+    }
+    if (fence[0] !== open.fence[0] || fence.length < open.fence.length) return line;
+    if (!rest) { open = null; return line; }
+    if (!open.mermaid || !/^["'“”‘’«»]+$/.test(rest)) return line;
+    open = null;
+    return `${line.slice(0, line.indexOf(fence) + fence.length)}\n${rest}`;
+  }).join('\n');
+}
+
 /** Tách YAML frontmatter ở đầu file (nếu có) */
 export function splitFrontmatter(markdown) {
   const m = markdown.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
-  if (!m) return { body: markdown.replace(/^\uFEFF/, ''), data: {} };
+  if (!m) return { body: closeStrayFences(markdown.replace(/^\uFEFF/, '')), data: {} };
   const data = {};
   for (const line of m[1].split(/\r?\n/)) {
     const kv = line.match(/^([\w-]+):\s*(.*)$/);
     if (kv) data[kv[1]] = kv[2].replace(/^["']|["']$/g, '');
   }
-  return { body: markdown.slice(m[0].length), data };
+  return { body: closeStrayFences(markdown.slice(m[0].length)), data };
 }
 
 /** Thông tin cấu trúc tài liệu, không chuyển đổi nội dung */
@@ -373,6 +394,42 @@ export function escapeSequenceSemicolons(src) {
     const m = SEQ_NOTE_RE.exec(line) || SEQ_BLOCK_RE.exec(line) || SEQ_MSG_RE.exec(line);
     return m ? m[1] + escapeSeqText(m[2]) : line;
   }).join('\n');
+}
+
+/** Mermaid vẽ subgraph không có node nào thành khung cao 0px: chỉ thấy dòng chữ trơ trọi, mất viền.
+ *  Đổi các subgraph rỗng thành node cùng id và nhãn để hiện thành hộp; cạnh nối tới id đó vẫn đúng. */
+export function emptySubgraphsToNodes(src) {
+  const lines = src.split('\n');
+  const isBlank = (l) => !l || l.startsWith('%%');
+  const start = lines[0].trim() === '---' ? lines.findIndex((l, n) => n > 0 && l.trim() === '---') + 1 : 0;
+  const first = lines.slice(start).find((l) => !isBlank(l.trim()));
+  if (!first || !/^\s*(?:flowchart|graph)\b/.test(first)) return src;
+  const out = [];
+  const stack = []; // subgraph đang mở: { at: vị trí trong out, head, empty }
+  let auto = 0;
+  for (const line of lines) {
+    const l = line.trim();
+    const sg = l.match(/^subgraph\s+(.+?);?$/);
+    if (sg) {
+      stack.push({ at: out.length, head: sg[1], empty: true });
+    } else if (/^end\s*;?$/.test(l) && stack.length) {
+      const g = stack.pop();
+      if (stack.length) stack[stack.length - 1].empty = false;
+      if (g.empty) {
+        const t = g.head.match(/^([^\s["]+)\s*\[(.*)\]$/);
+        const id = t ? t[1] : /^[\w-]+$/.test(g.head) ? g.head : `sgEmpty${++auto}`;
+        const label = (t ? t[2] : g.head).trim().replace(/^"(.*)"$/, '$1');
+        const indent = out[g.at].match(/^\s*/)[0];
+        out.length = g.at;
+        out.push(`${indent}${id}["${label}"]`);
+        continue;
+      }
+    } else if (stack.length && !isBlank(l) && !/^direction\s/.test(l)) {
+      stack[stack.length - 1].empty = false;
+    }
+    out.push(line);
+  }
+  return out.join('\n');
 }
 
 function splitStatements(line) {
@@ -997,9 +1054,10 @@ export function flowchartToSequence(src) {
   if (!edges.some((e) => stepNumber(e.label))) out.push('    autonumber');
   // Node hình trụ [( )] là cơ sở dữ liệu / bảng log -> cột dạng database
   const isDb = (n) => /^(?:\[\(|cyl|cylinder|db|database|das|lin-cyl|h-cyl|horizontal-cylinder)$/.test(n.shape);
-  // Tên dài không có khoảng trắng (OPENAPI_MNP_TRANS_LOG): Mermaid ngắt giữa chữ "OPENAPI_MN-P…" -> tự ngắt ở dấu _
-  const actorName = (label) => seqText(label).split(' ').map((w) => (w.length <= 14 || !w.includes('_') ? w
-    : w.split(/(?<=_)/).reduce((lines, part) => {
+  // Tên dài không có khoảng trắng (OPENAPI_MNP_TRANS_LOG): Mermaid ngắt giữa chữ "OPENAPI_MN-P…",
+  // tên có gạch nối (openapi-auth-live-build) thành "openapi-auth--live-build" -> tự ngắt ở dấu _ hoặc -
+  const actorName = (label) => seqText(label).split(' ').map((w) => (w.length <= 14 || !/[_-]/.test(w) ? w
+    : w.split(/(?<=[_-])/).reduce((lines, part) => {
       if (lines.length && (lines[lines.length - 1] + part).length <= 14) lines[lines.length - 1] += part;
       else lines.push(part);
       return lines;

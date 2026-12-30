@@ -5,7 +5,8 @@
   "scripts": {
     "build": "node scripts/build.js",
     "dev": "node scripts/build.js && node server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@sparticuz/chromium": "153.0.0",
