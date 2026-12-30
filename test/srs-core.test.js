@@ -7,7 +7,7 @@ const F = '```';
 const EMPTY = 'flowchart LR\n  subgraph SELF["openapi-auth-live-build"]\n  end';
 
 test('subgraph rỗng thành node, giữ id và nhãn', () => {
-  assert.equal(emptySubgraphsToNodes(EMPTY), 'flowchart LR\n  SELF["openapi-auth-live-build"]');
+  assert.equal(emptySubgraphsToNodes(EMPTY), 'flowchart LR\n  SELF["openapi-auth-<br/>live-build"]');
   assert.equal(
     emptySubgraphsToNodes('graph TD\nsubgraph A\n  direction TB\n  %% trống\n\nend\nX --> A'),
     'graph TD\nA["A"]\nX --> A',

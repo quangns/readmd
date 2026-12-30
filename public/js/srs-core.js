@@ -396,6 +396,15 @@ export function escapeSequenceSemicolons(src) {
   }).join('\n');
 }
 
+// Tên dài không có khoảng trắng: Mermaid ngắt giữa chữ ("OPENAPI_MN-P…", "openapi-auth-liv/e-build")
+// -> tự ngắt ở dấu _ hoặc -
+const breakLongWords = (text) => text.split(' ').map((w) => (w.length <= 14 || !/[_-]/.test(w) ? w
+  : w.split(/(?<=[_-])/).reduce((lines, part) => {
+    if (lines.length && (lines[lines.length - 1] + part).length <= 14) lines[lines.length - 1] += part;
+    else lines.push(part);
+    return lines;
+  }, []).join('<br/>'))).join(' ');
+
 /** Mermaid vẽ subgraph không có node nào thành khung cao 0px: chỉ thấy dòng chữ trơ trọi, mất viền.
  *  Đổi các subgraph rỗng thành node cùng id và nhãn để hiện thành hộp; cạnh nối tới id đó vẫn đúng. */
 export function emptySubgraphsToNodes(src) {
@@ -421,7 +430,7 @@ export function emptySubgraphsToNodes(src) {
         const label = (t ? t[2] : g.head).trim().replace(/^"(.*)"$/, '$1');
         const indent = out[g.at].match(/^\s*/)[0];
         out.length = g.at;
-        out.push(`${indent}${id}["${label}"]`);
+        out.push(`${indent}${id}["${breakLongWords(label)}"]`);
         continue;
       }
     } else if (stack.length && !isBlank(l) && !/^direction\s/.test(l)) {
@@ -1054,14 +1063,7 @@ export function flowchartToSequence(src) {
   if (!edges.some((e) => stepNumber(e.label))) out.push('    autonumber');
   // Node hình trụ [( )] là cơ sở dữ liệu / bảng log -> cột dạng database
   const isDb = (n) => /^(?:\[\(|cyl|cylinder|db|database|das|lin-cyl|h-cyl|horizontal-cylinder)$/.test(n.shape);
-  // Tên dài không có khoảng trắng (OPENAPI_MNP_TRANS_LOG): Mermaid ngắt giữa chữ "OPENAPI_MN-P…",
-  // tên có gạch nối (openapi-auth-live-build) thành "openapi-auth--live-build" -> tự ngắt ở dấu _ hoặc -
-  const actorName = (label) => seqText(label).split(' ').map((w) => (w.length <= 14 || !/[_-]/.test(w) ? w
-    : w.split(/(?<=[_-])/).reduce((lines, part) => {
-      if (lines.length && (lines[lines.length - 1] + part).length <= 14) lines[lines.length - 1] += part;
-      else lines.push(part);
-      return lines;
-    }, []).join('<br/>'))).join(' ');
+  const actorName = (label) => breakLongWords(seqText(label));
   const declare = (n, indent) => {
     if (isDb(n)) return out.push(`${indent}participant ${pid(n.id)}@{ "type": "database" } as ${actorName(n.label)}`);
     const kw = ACTOR_RE.test(n.label) ? 'actor' : 'participant';
